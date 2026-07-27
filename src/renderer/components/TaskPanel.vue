@@ -75,21 +75,24 @@ const clearCollapseTimer = () => {
 };
 
 const handleClickOutside = (event: MouseEvent) => {
+  if (pendingPermanentDelete.value) return;
   const target = event.target as HTMLElement;
   if (!target.closest('.task-panel')) emit('collapse');
 };
 
 const requestPermanentDelete = (task: Task) => {
+  clearCollapseTimer();
   pendingPermanentDelete.value = {
     ids: [task.id],
     heading: '永久删除任务？',
-    message: `“${task.title}”将无法恢复。`,
+    message: `"${task.title}"将无法恢复。`,
   };
 };
 
 const requestBulkDelete = (section: 'completed' | 'deleted') => {
   const tasks = section === 'completed' ? completedTasks.value : deletedTasks.value;
   if (!tasks.length) return;
+  clearCollapseTimer();
   const sectionName = section === 'completed' ? '已完成' : '回收站';
   pendingPermanentDelete.value = {
     ids: tasks.map(task => task.id),
@@ -181,13 +184,15 @@ onUnmounted(() => {
       </section>
     </div>
 
-    <div v-if="pendingPermanentDelete" class="confirm-backdrop" @pointerenter="clearCollapseTimer">
-      <div class="confirm-dialog" role="dialog" aria-modal="true" aria-label="永久删除确认">
-        <h3>{{ pendingPermanentDelete.heading }}</h3>
-        <p>{{ pendingPermanentDelete.message }}</p>
-        <div class="confirm-actions"><button @click="pendingPermanentDelete = null">取消</button><button class="danger-btn" @click="confirmPermanentDelete">永久删除</button></div>
+    <Teleport to="body">
+      <div v-if="pendingPermanentDelete" class="confirm-backdrop" @pointerenter="clearCollapseTimer" @mousedown.stop>
+        <div class="confirm-dialog" role="dialog" aria-modal="true" aria-label="永久删除确认">
+          <h3>{{ pendingPermanentDelete.heading }}</h3>
+          <p>{{ pendingPermanentDelete.message }}</p>
+          <div class="confirm-actions"><button @click="pendingPermanentDelete = null">取消</button><button class="danger-btn" @click="confirmPermanentDelete">永久删除</button></div>
+        </div>
       </div>
-    </div>
+    </Teleport>
   </div>
 </template>
 
@@ -231,7 +236,7 @@ onUnmounted(() => {
 .section-toolbar .section-divider::after { display: none; }
 .bulk-delete-btn { flex-shrink: 0; padding: 3px 6px; border: 0; border-radius: 6px; color: #ff3b30; background: rgba(255,59,48,.08); font-size: 10px; cursor: pointer; transition: background .15s ease; }
 .bulk-delete-btn:hover { background: rgba(255,59,48,.16); }
-.confirm-backdrop { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(24,24,27,.22); }
+.confirm-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(24,24,27,.22); }
 .confirm-dialog { width: 238px; padding: 18px; border-radius: 13px; background: #fff; box-shadow: 0 16px 42px rgba(0,0,0,.25); }
 .confirm-dialog h3 { margin: 0 0 8px; color: #1d1d1f; font-size: 15px; }.confirm-dialog p { margin: 0; color: #6e6e73; font-size: 12px; line-height: 1.5; word-break: break-word; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }.confirm-actions button { padding: 6px 10px; border: 0; border-radius: 7px; background: #f2f2f7; color: #1d1d1f; cursor: pointer; font-size: 12px; }.confirm-actions .danger-btn { color: #fff; background: #ff3b30; }
