@@ -79,56 +79,35 @@ const handleMouseUp = (e: MouseEvent) => {
   position: relative;
   width: 44px;
   height: 44px;
+  transform: translateZ(0);
 }
 
 .bubble {
   position: absolute;
   inset: 0;
-  border-radius: 12px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  overflow: hidden;
+  background: transparent;
 
-  /* 干净的纯白底色 + 极淡蓝灰渐变，任何背景下都可见 */
-  background: linear-gradient(
-    180deg,
-    #ffffff 0%,
-    #f8f9fc 60%,
-    #f0f2f7 100%
-  );
-
-  /* 蓝色主色调阴影 + 深色辅助阴影，确保在深浅背景下都有轮廓 */
-  box-shadow:
-    0 0 0 1px rgba(0, 122, 255, 0.18),
-    0 6px 20px rgba(0, 122, 255, 0.12),
-    0 3px 10px rgba(0, 0, 0, 0.08);
-
-  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
   user-select: none;
   -webkit-app-region: no-drag;
 }
 
 .bubble-icon {
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
   pointer-events: none;
-  image-rendering: pixelated;
+  filter:
+    drop-shadow(0 3px 3px rgba(73, 31, 8, 0.32))
+    drop-shadow(0 1px 1px rgba(255, 255, 255, 0.35));
 }
 
 .bubble:hover {
-  background: linear-gradient(
-    180deg,
-    #ffffff 0%,
-    #f5f7ff 60%,
-    #ecefff 100%
-  );
-  box-shadow:
-    0 0 0 1.5px rgba(0, 122, 255, 0.25),
-    0 10px 28px rgba(0, 122, 255, 0.18),
-    0 4px 12px rgba(0, 0, 0, 0.1);
   transform: scale(1.1);
 }
 

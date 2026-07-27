@@ -1,16 +1,18 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { IPC } from '../shared/ipc-channels';
-import { TaskInput, Task } from '../shared/types';
+import { TaskInput, Task, TaskUpdate } from '../shared/types';
 
 // 暴露给渲染进程的安全 API
 contextBridge.exposeInMainWorld('api', {
   task: {
     list: (): Promise<Task[]> => ipcRenderer.invoke(IPC.TASK_LIST),
     create: (input: TaskInput): Promise<Task> => ipcRenderer.invoke(IPC.TASK_CREATE, input),
-    update: (id: string, patch: Partial<Task>): Promise<Task> => ipcRenderer.invoke(IPC.TASK_UPDATE, id, patch),
-    delete: (ids: string[]): Promise<boolean> => ipcRenderer.invoke(IPC.TASK_DELETE, ids),
-    toggle: (id: string): Promise<Task> => ipcRenderer.invoke(IPC.TASK_TOGGLE, id),
-    pin: (id: string): Promise<Task> => ipcRenderer.invoke(IPC.TASK_PIN, id),
+    update: (id: string, patch: TaskUpdate): Promise<Task | null> => ipcRenderer.invoke(IPC.TASK_UPDATE, id, patch),
+    softDelete: (ids: string[]): Promise<boolean> => ipcRenderer.invoke(IPC.TASK_SOFT_DELETE, ids),
+    restore: (ids: string[]): Promise<boolean> => ipcRenderer.invoke(IPC.TASK_RESTORE, ids),
+    permanentDelete: (ids: string[]): Promise<boolean> => ipcRenderer.invoke(IPC.TASK_PERMANENT_DELETE, ids),
+    toggle: (id: string): Promise<Task | null> => ipcRenderer.invoke(IPC.TASK_TOGGLE, id),
+    pin: (id: string): Promise<Task | null> => ipcRenderer.invoke(IPC.TASK_PIN, id),
   },
 
   window: {

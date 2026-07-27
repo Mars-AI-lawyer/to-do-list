@@ -104,7 +104,7 @@ function registerWindowIpc() {
       y: Math.round(y),
       width: EXPANDED_SIZE.width,
       height: EXPANDED_SIZE.height,
-    }, true); // true = animate
+    });
 
     isExpanded = true;
   });
@@ -122,7 +122,7 @@ function registerWindowIpc() {
       y,
       width: COLLAPSED_SIZE.width,
       height: COLLAPSED_SIZE.height,
-    }, true);
+    });
 
     isExpanded = false;
   });

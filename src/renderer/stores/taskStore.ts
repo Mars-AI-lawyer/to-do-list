@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import type { Task, TaskInput } from '@shared/types';
+import type { Task, TaskInput, TaskUpdate } from '@shared/types';
 
 export const useTaskStore = defineStore('task', () => {
   const tasks = ref<Task[]>([]);
@@ -24,7 +24,7 @@ export const useTaskStore = defineStore('task', () => {
   }
 
   // 更新任务
-  async function updateTask(id: string, patch: Partial<Task>) {
+  async function updateTask(id: string, patch: TaskUpdate) {
     const updated = await window.api.task.update(id, patch);
     if (updated) {
       const idx = tasks.value.findIndex(t => t.id === id);
@@ -33,11 +33,23 @@ export const useTaskStore = defineStore('task', () => {
     return updated;
   }
 
-  // 删除任务
-  async function deleteTasks(ids: string[]) {
-    await window.api.task.delete(ids);
-    const idSet = new Set(ids);
-    tasks.value = tasks.value.filter(t => !idSet.has(t.id));
+  // 移入回收站
+  async function moveToTrash(ids: string[]) {
+    await window.api.task.softDelete(ids);
+    await fetchTasks();
+  }
+
+  async function restoreTasks(ids: string[]) {
+    await window.api.task.restore(ids);
+    await fetchTasks();
+  }
+
+  async function permanentlyDeleteTasks(ids: string[]) {
+    // ids 可能来自 Vue 响应式对象；IPC 只能传输可结构化克隆的普通数组。
+    const plainIds = [...ids];
+    await window.api.task.permanentDelete(plainIds);
+    const idSet = new Set(plainIds);
+    tasks.value = tasks.value.filter(task => !idSet.has(task.id));
   }
 
   // 切换完成状态
@@ -66,7 +78,9 @@ export const useTaskStore = defineStore('task', () => {
     fetchTasks,
     createTask,
     updateTask,
-    deleteTasks,
+    moveToTrash,
+    restoreTasks,
+    permanentlyDeleteTasks,
     toggleTask,
     pinTask,
   };

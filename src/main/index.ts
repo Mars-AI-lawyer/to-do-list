@@ -9,40 +9,53 @@ import { registerTaskIpc } from './ipc/task';
 // 数据存储实例
 const taskStore = new DataStore<Task[]>('tasks.json', []);
 
-app.whenReady().then(() => {
-  // 单实例锁
-  const gotTheLock = app.requestSingleInstanceLock();
-  if (!gotTheLock) {
-    app.quit();
-    return;
-  }
+// 必须在 ready 之前申请锁，才能可靠接住用户再次点击 App 的启动请求。
+const gotTheLock = app.requestSingleInstanceLock();
 
-  // 初始化数据存储
-  taskStore.init();
-
-  // 注册 IPC 处理器
-  registerTaskIpc(taskStore);
-
-  // 创建窗口和托盘
-  createMainWindow();
-  createTray();
-
-  // 监听系统主题变化
-  nativeTheme.on('updated', () => {
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
     const win = getMainWindow();
     if (win) {
-      win.webContents.send(IPC.THEME_CHANGED, nativeTheme.shouldUseDarkColors);
-    }
-  });
-
-  // macOS: 点击 dock 图标时显示窗口
-  app.on('activate', () => {
-    const win = getMainWindow();
-    if (win) {
+      if (win.isMinimized()) win.restore();
       win.show();
+      win.focus();
     }
   });
-});
+
+  app.whenReady().then(() => {
+    // 初始化数据存储
+    taskStore.init();
+
+    // 注册 IPC 处理器
+    registerTaskIpc(taskStore);
+
+    // 创建窗口和托盘
+    createMainWindow();
+    createTray();
+
+    // 监听系统主题变化
+    nativeTheme.on('updated', () => {
+      const win = getMainWindow();
+      if (win) {
+        win.webContents.send(IPC.THEME_CHANGED, nativeTheme.shouldUseDarkColors);
+      }
+    });
+
+    // macOS: 点击 Dock 图标时显示窗口
+    app.on('activate', () => {
+      const win = getMainWindow();
+      if (win) {
+        if (win.isMinimized()) win.restore();
+        win.show();
+        win.focus();
+      } else {
+        createMainWindow();
+      }
+    });
+  });
+}
 
 app.on('window-all-closed', () => {
   // macOS 不在所有窗口关闭时退出

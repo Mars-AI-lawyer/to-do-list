@@ -4,7 +4,9 @@ export const IPC = {
   TASK_LIST: 'task:list',
   TASK_CREATE: 'task:create',
   TASK_UPDATE: 'task:update',
-  TASK_DELETE: 'task:delete',
+  TASK_SOFT_DELETE: 'task:soft-delete',
+  TASK_RESTORE: 'task:restore',
+  TASK_PERMANENT_DELETE: 'task:permanent-delete',
   TASK_TOGGLE: 'task:toggle',
   TASK_PIN: 'task:pin',
 

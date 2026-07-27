@@ -32,8 +32,11 @@ export class DataStore<T> {
     return this.cache;
   }
 
-  update(mutator: (draft: T) => void): void {
-    mutator(this.cache);
+  update(mutator: (draft: T) => T | void): void {
+    const nextValue = mutator(this.cache);
+    if (nextValue !== undefined) {
+      this.cache = nextValue;
+    }
     this.scheduleWrite();
   }
 
