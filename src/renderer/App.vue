@@ -9,14 +9,11 @@ const isExpanded = ref(false);
 const isCollapsing = ref(false);
 
 const handleBubbleClick = async (mouseX: number, mouseY: number) => {
-  // 先把透明窗口扩到最终尺寸，再在下一帧播放面板入场动画。
-  // 避免原生窗口缩放、毛玻璃和完整任务列表在同一帧内反复重排。
+  // 主进程开始窗口缩放动画，同时播放面板入场动画，两者重叠执行更丝滑。
   window.api.window.expand(mouseX, mouseY);
   await nextTick();
   requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      isExpanded.value = true;
-    });
+    isExpanded.value = true;
   });
 };
 
@@ -77,24 +74,24 @@ onMounted(async () => {
 
 .surface-enter-active {
   transition:
-    opacity 160ms ease-out,
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 180ms ease-out,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .surface-leave-active {
   transition:
-    opacity 110ms ease-in,
-    transform 140ms cubic-bezier(0.4, 0, 1, 1);
+    opacity 100ms ease-in,
+    transform 130ms cubic-bezier(0.4, 0, 1, 1);
 }
 
 .surface-enter-from {
   opacity: 0;
-  transform: translateZ(0) scale(0.94);
+  transform: translateZ(0) scale(0.92);
 }
 
 .surface-leave-to {
   opacity: 0;
-  transform: translateZ(0) scale(0.97);
+  transform: translateZ(0) scale(0.96);
 }
 
 @media (prefers-reduced-motion: reduce) {

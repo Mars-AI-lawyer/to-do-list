@@ -90,6 +90,7 @@ const requestPermanentDelete = (task: Task) => {
 };
 
 const requestBulkDelete = (section: 'completed' | 'deleted') => {
+  console.log('[DEBUG] requestBulkDelete called:', section);
   const tasks = section === 'completed' ? completedTasks.value : deletedTasks.value;
   if (!tasks.length) return;
   clearCollapseTimer();
@@ -169,7 +170,7 @@ onUnmounted(() => {
       <section v-if="openSection === 'completed'" class="secondary-section">
         <div class="section-toolbar">
           <div class="section-divider"><span>已完成</span></div>
-          <button v-if="completedTasks.length" class="bulk-delete-btn" @click="requestBulkDelete('completed')">全部永久删除</button>
+          <button v-if="completedTasks.length" class="bulk-delete-btn" @mousedown.prevent="requestBulkDelete('completed')">全部永久删除</button>
         </div>
         <p v-if="!completedTasks.length" class="section-empty">暂无已完成任务</p>
         <TaskItem v-for="task in completedTasks" :key="task.id" :task="task" @request-permanent-delete="requestPermanentDelete" />
@@ -177,7 +178,7 @@ onUnmounted(() => {
       <section v-if="openSection === 'deleted'" class="secondary-section">
         <div class="section-toolbar">
           <div class="section-divider"><span>回收站</span></div>
-          <button v-if="deletedTasks.length" class="bulk-delete-btn" @click="requestBulkDelete('deleted')">清空回收站</button>
+          <button v-if="deletedTasks.length" class="bulk-delete-btn" @mousedown.prevent="requestBulkDelete('deleted')">清空回收站</button>
         </div>
         <p v-if="!deletedTasks.length" class="section-empty">回收站为空</p>
         <TaskItem v-for="task in deletedTasks" :key="task.id" :task="task" @request-permanent-delete="requestPermanentDelete" />
@@ -197,7 +198,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.task-panel { width: 100%; height: 100%; display: flex; flex-direction: column; position: relative; contain: layout paint; transform: translateZ(0); backdrop-filter: blur(40px) saturate(200%); -webkit-backdrop-filter: blur(40px) saturate(200%); background: rgba(250, 250, 252, .9); border: 1px solid rgba(255, 255, 255, .6); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.2), 0 8px 20px rgba(0,0,0,.1), inset 0 1px 0 rgba(255,255,255,.8); overflow: hidden; }
+.task-panel { width: 100%; height: 100%; display: flex; flex-direction: column; position: relative; transform: translateZ(0); backdrop-filter: blur(40px) saturate(200%); -webkit-backdrop-filter: blur(40px) saturate(200%); background: rgba(250, 250, 252, .9); border: 1px solid rgba(255, 255, 255, .6); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.2), 0 8px 20px rgba(0,0,0,.1), inset 0 1px 0 rgba(255,255,255,.8); overflow: hidden; }
 .drag-bar { height: 6px; flex-shrink: 0; -webkit-app-region: drag; cursor: move; }
 .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; -webkit-app-region: drag; }
 .panel-title { margin: 0; font-size: 15px; font-weight: 600; color: #1d1d1f; -webkit-app-region: no-drag; }
@@ -226,7 +227,7 @@ onUnmounted(() => {
 .color-option { width: 16px; height: 16px; padding: 0; border: 2px solid transparent; border-radius: 50%; cursor: pointer; }
 .color-option.selected { border-color: #1d1d1f; transform: scale(1.12); }
 .clear-color-option { border: 0; border-left: 1px solid rgba(0,0,0,.1); background: transparent; color: #6e6e73; font-size: 11px; cursor: pointer; }
-.task-list { flex: 1; overflow-y: auto; padding: 2px 0 8px; }
+.task-list { flex: 1; overflow-y: auto; padding: 2px 0 8px; -webkit-app-region: no-drag; }
 .empty-state, .section-empty { padding: 26px 16px; margin: 0; color: #aeaeb2; font-size: 13px; text-align: center; }
 .secondary-section { margin-top: 4px; border-top: 1px solid rgba(0,0,0,.06); }
 .section-toolbar { display: flex; align-items: center; gap: 8px; padding-right: 12px; }

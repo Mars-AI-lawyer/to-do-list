@@ -4,11 +4,68 @@ import { IPC } from '../../shared/ipc-channels';
 
 let mainWindow: BrowserWindow | null = null;
 let isExpanded = false;
+// 保存展开前的窗口位置，收起时恢复
+let savedCollapsedPosition: { x: number; y: number } | null = null;
+let windowAnimTimer: ReturnType<typeof setTimeout> | null = null;
 
 // 收起时的尺寸
 const COLLAPSED_SIZE = { width: 44, height: 44 };
 // 展开时的尺寸
 const EXPANDED_SIZE = { width: 320, height: 480 };
+
+/** 平滑动画窗口尺寸和位置 */
+function animateWindowBounds(
+  to: { x: number; y: number; width: number; height: number },
+  duration: number,
+) {
+  if (!mainWindow) return;
+  if (windowAnimTimer !== null) {
+    clearTimeout(windowAnimTimer);
+    windowAnimTimer = null;
+  }
+
+  const from = mainWindow.getBounds();
+  // 尺寸和位置都没变则跳过
+  if (
+    from.x === to.x && from.y === to.y &&
+    from.width === to.width && from.height === to.height
+  ) return;
+  if (duration <= 0) {
+    mainWindow.setSize(to.width, to.height, false);
+    mainWindow.setPosition(to.x, to.y, false);
+    return;
+  }
+
+  const start = performance.now();
+  // easeOutCubic：快速启动、平滑停止
+  const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+
+  const step = () => {
+    if (!mainWindow) return;
+    const now = performance.now();
+    const progress = Math.min((now - start) / duration, 1);
+    const t = ease(progress);
+
+    mainWindow.setSize(
+      Math.round(from.width + (to.width - from.width) * t),
+      Math.round(from.height + (to.height - from.height) * t),
+      false,
+    );
+    mainWindow.setPosition(
+      Math.round(from.x + (to.x - from.x) * t),
+      Math.round(from.y + (to.y - from.y) * t),
+      false,
+    );
+
+    if (progress < 1) {
+      windowAnimTimer = setTimeout(step, 16); // ~60fps
+    } else {
+      windowAnimTimer = null;
+    }
+  };
+
+  windowAnimTimer = setTimeout(step, 16);
+}
 
 export function createMainWindow(): BrowserWindow {
   // 应用图标
@@ -41,7 +98,7 @@ export function createMainWindow(): BrowserWindow {
   if (process.env.VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
     // 开发模式打开 DevTools（注释掉则不打开）
-    // mainWindow.webContents.openDevTools({ mode: 'detach' });
+    mainWindow.webContents.openDevTools({ mode: 'detach' });
   } else {
     mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
   }
@@ -69,6 +126,10 @@ function registerWindowIpc() {
     if (!mainWindow) return;
     if (isExpanded) return;
 
+    // 保存展开前的位置，收起时恢复
+    const preExpandBounds = mainWindow.getBounds();
+    savedCollapsedPosition = { x: preExpandBounds.x, y: preExpandBounds.y };
+
     let x: number;
     let y: number;
 
@@ -77,9 +138,8 @@ function registerWindowIpc() {
       x = mouseX - EXPANDED_SIZE.width / 2;
       y = mouseY - EXPANDED_SIZE.height / 2;
     } else {
-      const currentBounds = mainWindow.getBounds();
-      x = currentBounds.x - (EXPANDED_SIZE.width - COLLAPSED_SIZE.width) / 2;
-      y = currentBounds.y - (EXPANDED_SIZE.height - COLLAPSED_SIZE.height) / 2;
+      x = preExpandBounds.x - (EXPANDED_SIZE.width - COLLAPSED_SIZE.width) / 2;
+      y = preExpandBounds.y - (EXPANDED_SIZE.height - COLLAPSED_SIZE.height) / 2;
     }
 
     // 确保不超出屏幕边界
@@ -99,12 +159,11 @@ function registerWindowIpc() {
       y = bounds.y + 10;
     }
 
-    mainWindow.setBounds({
-      x: Math.round(x),
-      y: Math.round(y),
-      width: EXPANDED_SIZE.width,
-      height: EXPANDED_SIZE.height,
-    });
+    // 平滑动画展开窗口
+    animateWindowBounds(
+      { x: Math.round(x), y: Math.round(y), width: EXPANDED_SIZE.width, height: EXPANDED_SIZE.height },
+      220,
+    );
 
     isExpanded = true;
   });
@@ -113,17 +172,25 @@ function registerWindowIpc() {
   ipcMain.on(IPC.WINDOW_COLLAPSE, () => {
     if (!mainWindow || !isExpanded) return;
 
-    const currentBounds = mainWindow.getBounds();
-    const x = Math.round(currentBounds.x + (EXPANDED_SIZE.width - COLLAPSED_SIZE.width) / 2);
-    const y = Math.round(currentBounds.y + (EXPANDED_SIZE.height - COLLAPSED_SIZE.height) / 2);
+    // 恢复到展开前保存的位置，避免图标漂移
+    let x: number;
+    let y: number;
+    if (savedCollapsedPosition) {
+      x = savedCollapsedPosition.x;
+      y = savedCollapsedPosition.y;
+    } else {
+      const currentBounds = mainWindow.getBounds();
+      x = Math.round(currentBounds.x + (EXPANDED_SIZE.width - COLLAPSED_SIZE.width) / 2);
+      y = Math.round(currentBounds.y + (EXPANDED_SIZE.height - COLLAPSED_SIZE.height) / 2);
+    }
 
-    mainWindow.setBounds({
-      x,
-      y,
-      width: COLLAPSED_SIZE.width,
-      height: COLLAPSED_SIZE.height,
-    });
+    // 平滑动画收起窗口
+    animateWindowBounds(
+      { x, y, width: COLLAPSED_SIZE.width, height: COLLAPSED_SIZE.height },
+      180,
+    );
 
+    savedCollapsedPosition = null;
     isExpanded = false;
   });
 
@@ -140,12 +207,7 @@ function registerWindowIpc() {
   ipcMain.on(IPC.WINDOW_DRAG_MOVE, (_e, deltaX: number, deltaY: number) => {
     if (!mainWindow) return;
     const bounds = mainWindow.getBounds();
-    mainWindow.setBounds({
-      x: Math.round(bounds.x + deltaX),
-      y: Math.round(bounds.y + deltaY),
-      width: bounds.width,
-      height: bounds.height,
-    });
+    mainWindow.setPosition(Math.round(bounds.x + deltaX), Math.round(bounds.y + deltaY), false);
   });
 }
 
