@@ -12,6 +12,13 @@
 - **单实例唤醒**：重复点击 App 或 Dock 图标，会重新显示现有小工具
 - **深色模式**：自动适配系统外观
 
+## 数据保护
+
+- 新任务的标题、日期和颜色会在收起后保留到本次应用退出。按回车提交后才会写入任务文件。编辑已有标题时，鼠标移出不会自动收起。
+- 已提交的修改会在短暂延迟后保存。正常退出前会立即写入待保存的修改。强制结束进程或断电仍可能丢失尚未写入的修改。
+- macOS 默认数据目录为 `~/Library/Application Support/TodoList/data/`。启动时备份有效的任务文件，保存后更新备份。`backups` 目录最多保留最近 10 份快照，可能包含已删除的任务。备份仅保存在本机。
+- 任务文件缺失或损坏时，应用会查找最近可用的备份，确认后才恢复。损坏原件保存在数据目录下，以 `.damaged` 结尾。没有有效备份且原文件损坏时，应用停止加载以免覆盖原件。
+
 ## 界面预览
 
 ### 悬浮圆球
@@ -24,7 +31,7 @@
 
 ### macOS (arm64)
 
-下载 `TodoList-1.0.0-arm64-mac.zip`，解压后将 TodoList.app 拖入 Applications 文件夹即可。
+下载 `TodoList-1.0.1-arm64-mac.zip`，解压后将 TodoList.app 拖入 Applications 文件夹即可。
 
 ## 技术栈
 
@@ -44,8 +51,11 @@ npm run dev
 # 构建
 npm run build
 
+# 使用临时目录测试存储和窗口（先构建）
+npm test
+
 # 打包
-npm run dist
+npm run electron:build
 ```
 
 ## License

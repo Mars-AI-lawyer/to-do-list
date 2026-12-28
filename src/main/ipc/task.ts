@@ -2,19 +2,15 @@ import { ipcMain } from 'electron';
 import { randomUUID } from 'crypto';
 import { DataStore } from '../store/dataStore';
 import {
-  TASK_CATEGORY_COLORS,
   Task,
-  TaskCategoryColor,
   TaskInput,
-  TaskStatus,
   TaskUpdate,
 } from '../../shared/types';
 import { IPC } from '../../shared/ipc-channels';
+import { sanitizeDueDate, sanitizeCategoryColor } from '../store/taskData';
 import dayjs from 'dayjs';
 
 export function registerTaskIpc(store: DataStore<Task[]>) {
-  migrateLegacyTasks(store);
-
   // 获取任务列表
   ipcMain.handle(IPC.TASK_LIST, () => {
     return store.getData();
@@ -137,52 +133,4 @@ export function registerTaskIpc(store: DataStore<Task[]>) {
     });
     return updated;
   });
-}
-
-function migrateLegacyTasks(store: DataStore<Task[]>): void {
-  const current = store.getData();
-  const migrated = current.map(normalizeTask);
-  if (JSON.stringify(current) !== JSON.stringify(migrated)) {
-    store.update(() => migrated);
-  }
-}
-
-function normalizeTask(raw: unknown): Task {
-  const legacy = (raw ?? {}) as Partial<Task> & { completed?: boolean };
-  const status: TaskStatus = isTaskStatus(legacy.status)
-    ? legacy.status
-    : legacy.completed
-      ? 'completed'
-      : 'active';
-  const createdAt = typeof legacy.createdAt === 'string' ? legacy.createdAt : dayjs().toISOString();
-  const updatedAt = typeof legacy.updatedAt === 'string' ? legacy.updatedAt : createdAt;
-
-  return {
-    id: typeof legacy.id === 'string' ? legacy.id : randomUUID(),
-    title: typeof legacy.title === 'string' ? legacy.title : '',
-    status,
-    ...(status === 'deleted' && (legacy.deletedFrom === 'active' || legacy.deletedFrom === 'completed')
-      ? { deletedFrom: legacy.deletedFrom }
-      : {}),
-    pinned: Boolean(legacy.pinned),
-    sortOrder: typeof legacy.sortOrder === 'number' ? legacy.sortOrder : Date.now(),
-    dueDate: sanitizeDueDate(legacy.dueDate),
-    categoryColor: sanitizeCategoryColor(legacy.categoryColor),
-    createdAt,
-    updatedAt,
-  };
-}
-
-function isTaskStatus(value: unknown): value is TaskStatus {
-  return value === 'active' || value === 'completed' || value === 'deleted';
-}
-
-function sanitizeDueDate(value: unknown): string | null {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
-}
-
-function sanitizeCategoryColor(value: unknown): TaskCategoryColor | null {
-  return TASK_CATEGORY_COLORS.includes(value as TaskCategoryColor)
-    ? value as TaskCategoryColor
-    : null;
 }

@@ -1,32 +1,20 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useTaskStore } from './stores/taskStore';
 import Bubble from './components/Bubble.vue';
 import TaskPanel from './components/TaskPanel.vue';
 
 const taskStore = useTaskStore();
 const isExpanded = ref(false);
-const isCollapsing = ref(false);
 
-const handleBubbleClick = async (mouseX: number, mouseY: number) => {
-  // 主进程开始窗口缩放动画，同时播放面板入场动画，两者重叠执行更丝滑。
+const handleBubbleClick = (mouseX: number, mouseY: number) => {
   window.api.window.expand(mouseX, mouseY);
-  await nextTick();
-  requestAnimationFrame(() => {
-    isExpanded.value = true;
-  });
+  isExpanded.value = true;
 };
 
 const handleCollapse = () => {
-  if (isCollapsing.value) return;
-  isCollapsing.value = true;
-  isExpanded.value = false;
-};
-
-const handleAfterLeave = () => {
-  if (!isCollapsing.value) return;
   window.api.window.collapse();
-  isCollapsing.value = false;
+  isExpanded.value = false;
 };
 
 onMounted(async () => {
@@ -36,22 +24,8 @@ onMounted(async () => {
 
 <template>
   <div class="app-container">
-    <Transition
-      name="surface"
-      mode="out-in"
-      @after-leave="handleAfterLeave"
-    >
-      <TaskPanel
-        v-if="isExpanded"
-        key="panel"
-        @collapse="handleCollapse"
-      />
-      <Bubble
-        v-else
-        key="bubble"
-        @expand="handleBubbleClick"
-      />
-    </Transition>
+    <TaskPanel v-if="isExpanded" @collapse="handleCollapse" />
+    <Bubble v-else @expand="handleBubbleClick" />
   </div>
 </template>
 
@@ -63,41 +37,5 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   background: transparent;
-}
-
-.surface-enter-active,
-.surface-leave-active {
-  will-change: transform, opacity;
-  transform-origin: center;
-  backface-visibility: hidden;
-}
-
-.surface-enter-active {
-  transition:
-    opacity 180ms ease-out,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.surface-leave-active {
-  transition:
-    opacity 100ms ease-in,
-    transform 130ms cubic-bezier(0.4, 0, 1, 1);
-}
-
-.surface-enter-from {
-  opacity: 0;
-  transform: translateZ(0) scale(0.92);
-}
-
-.surface-leave-to {
-  opacity: 0;
-  transform: translateZ(0) scale(0.96);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .surface-enter-active,
-  .surface-leave-active {
-    transition-duration: 1ms;
-  }
 }
 </style>

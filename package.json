@@ -1,9 +1,10 @@
 {
   "name": "todolist",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "macOS 桌面待办工具",
   "main": "out/main/index.js",
   "scripts": {
+    "test": "tsx --test tests/storage.test.ts && unset ELECTRON_RUN_AS_NODE && electron tests/window.cjs",
     "dev": "unset ELECTRON_RUN_AS_NODE && electron-vite dev",
     "build": "electron-vite build",
     "preview": "unset ELECTRON_RUN_AS_NODE && electron-vite preview",

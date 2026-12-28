@@ -6,66 +6,10 @@ let mainWindow: BrowserWindow | null = null;
 let isExpanded = false;
 // 保存展开前的窗口位置，收起时恢复
 let savedCollapsedPosition: { x: number; y: number } | null = null;
-let windowAnimTimer: ReturnType<typeof setTimeout> | null = null;
-
 // 收起时的尺寸
 const COLLAPSED_SIZE = { width: 44, height: 44 };
 // 展开时的尺寸
 const EXPANDED_SIZE = { width: 320, height: 480 };
-
-/** 平滑动画窗口尺寸和位置 */
-function animateWindowBounds(
-  to: { x: number; y: number; width: number; height: number },
-  duration: number,
-) {
-  if (!mainWindow) return;
-  if (windowAnimTimer !== null) {
-    clearTimeout(windowAnimTimer);
-    windowAnimTimer = null;
-  }
-
-  const from = mainWindow.getBounds();
-  // 尺寸和位置都没变则跳过
-  if (
-    from.x === to.x && from.y === to.y &&
-    from.width === to.width && from.height === to.height
-  ) return;
-  if (duration <= 0) {
-    mainWindow.setSize(to.width, to.height, false);
-    mainWindow.setPosition(to.x, to.y, false);
-    return;
-  }
-
-  const start = performance.now();
-  // easeOutCubic：快速启动、平滑停止
-  const ease = (t: number) => 1 - Math.pow(1 - t, 3);
-
-  const step = () => {
-    if (!mainWindow) return;
-    const now = performance.now();
-    const progress = Math.min((now - start) / duration, 1);
-    const t = ease(progress);
-
-    mainWindow.setSize(
-      Math.round(from.width + (to.width - from.width) * t),
-      Math.round(from.height + (to.height - from.height) * t),
-      false,
-    );
-    mainWindow.setPosition(
-      Math.round(from.x + (to.x - from.x) * t),
-      Math.round(from.y + (to.y - from.y) * t),
-      false,
-    );
-
-    if (progress < 1) {
-      windowAnimTimer = setTimeout(step, 16); // ~60fps
-    } else {
-      windowAnimTimer = null;
-    }
-  };
-
-  windowAnimTimer = setTimeout(step, 16);
-}
 
 export function createMainWindow(): BrowserWindow {
   // 应用图标
@@ -159,12 +103,8 @@ function registerWindowIpc() {
       y = bounds.y + 10;
     }
 
-    // 平滑动画展开窗口
-    animateWindowBounds(
-      { x: Math.round(x), y: Math.round(y), width: EXPANDED_SIZE.width, height: EXPANDED_SIZE.height },
-      220,
-    );
-
+    // 一次提交位置和尺寸，避免透明窗口逐帧缩放触发布局和重绘。
+    mainWindow.setBounds({ x: Math.round(x), y: Math.round(y), ...EXPANDED_SIZE }, false);
     isExpanded = true;
   });
 
@@ -184,12 +124,7 @@ function registerWindowIpc() {
       y = Math.round(currentBounds.y + (EXPANDED_SIZE.height - COLLAPSED_SIZE.height) / 2);
     }
 
-    // 平滑动画收起窗口
-    animateWindowBounds(
-      { x, y, width: COLLAPSED_SIZE.width, height: COLLAPSED_SIZE.height },
-      180,
-    );
-
+    mainWindow.setBounds({ x, y, ...COLLAPSED_SIZE }, false);
     savedCollapsedPosition = null;
     isExpanded = false;
   });

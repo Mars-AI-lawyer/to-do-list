@@ -41,6 +41,7 @@ const handleSave = async () => {
 };
 
 const handleKeydown = (event: KeyboardEvent) => {
+  if (event.isComposing) return;
   if (event.key === 'Enter') handleSave();
   else if (event.key === 'Escape') isEditing.value = false;
 };

@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { TASK_CATEGORY_COLORS, type Task, type TaskCategoryColor } from '@shared/types';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { storeToRefs } from 'pinia';
+import { TASK_CATEGORY_COLORS, type Task } from '@shared/types';
 import { useTaskStore } from '../stores/taskStore';
 import TaskItem from './TaskItem.vue';
 
 const emit = defineEmits<{ (e: 'collapse'): void }>();
 const taskStore = useTaskStore();
-const newTitle = ref('');
-const newDueDate = ref<string | null>(null);
-const newCategoryColor = ref<TaskCategoryColor | null>(null);
+const { newTitle, newDueDate, newCategoryColor } = storeToRefs(taskStore);
 const inputRef = ref<HTMLInputElement | null>(null);
 const newDateInputRef = ref<HTMLInputElement | null>(null);
 const showNewColorPicker = ref(false);
@@ -20,30 +19,24 @@ const pendingPermanentDelete = ref<{
 } | null>(null);
 let collapseTimer: ReturnType<typeof setTimeout> | null = null;
 
-const activeTasks = computed(() => [...taskStore.tasks]
+const activeTasks = computed(() => taskStore.tasks
   .filter(task => task.status === 'active')
   .sort((a, b) => a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : b.sortOrder - a.sortOrder));
-const completedTasks = computed(() => [...taskStore.tasks]
-  .filter(task => task.status === 'completed')
-  .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
-const deletedTasks = computed(() => [...taskStore.tasks]
-  .filter(task => task.status === 'deleted')
-  .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
-
-const handleSubmit = async () => {
-  const title = newTitle.value.trim();
-  if (!title) return;
-  await taskStore.createTask({ title, dueDate: newDueDate.value, categoryColor: newCategoryColor.value });
-  newTitle.value = '';
-  newDueDate.value = null;
-  newCategoryColor.value = null;
-  showNewColorPicker.value = false;
-};
+// 徽标只需要数量，打开分区时再对该分区排序。
+const completedTasks = computed(() => taskStore.tasks.filter(task => task.status === 'completed'));
+const deletedTasks = computed(() => taskStore.tasks.filter(task => task.status === 'deleted'));
+const sectionTasks = computed(() => {
+  if (!openSection.value) return [];
+  const tasks = openSection.value === 'completed' ? completedTasks.value : deletedTasks.value;
+  return tasks.slice().sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+});
 
 const handleKeydown = (event: KeyboardEvent) => {
+  if (event.isComposing) return;
   if (event.key === 'Enter') {
     event.preventDefault();
-    handleSubmit();
+    showNewColorPicker.value = false;
+    taskStore.submitDraft();
   } else if (event.key === 'Escape') {
     emit('collapse');
   }
@@ -56,15 +49,28 @@ const openDatePicker = () => {
   else input.click();
 };
 
-const toggleSection = (section: 'completed' | 'deleted') => {
+const listRef = ref<HTMLElement | null>(null);
+const sectionRef = ref<HTMLElement | null>(null);
+let activeScrollTop = 0;
+
+const toggleSection = async (section: 'completed' | 'deleted') => {
+  if (!openSection.value) activeScrollTop = listRef.value?.scrollTop ?? 0;
   openSection.value = openSection.value === section ? null : section;
+  await nextTick();
+  if (openSection.value) {
+    sectionRef.value?.scrollIntoView({ block: 'start' });
+  } else if (listRef.value) {
+    listRef.value.scrollTop = activeScrollTop;
+  }
 };
 
 const startCollapseTimer = () => {
   // 二次确认框是面板内的模态交互，未处理前不应因鼠标移出而自动收起。
   if (pendingPermanentDelete.value) return;
   clearCollapseTimer();
-  collapseTimer = setTimeout(() => emit('collapse'), 3000);
+  collapseTimer = setTimeout(() => {
+    if (!document.activeElement?.matches('.edit-input')) emit('collapse');
+  }, 3000);
 };
 
 const clearCollapseTimer = () => {
@@ -90,7 +96,6 @@ const requestPermanentDelete = (task: Task) => {
 };
 
 const requestBulkDelete = (section: 'completed' | 'deleted') => {
-  console.log('[DEBUG] requestBulkDelete called:', section);
   const tasks = section === 'completed' ? completedTasks.value : deletedTasks.value;
   if (!tasks.length) return;
   clearCollapseTimer();
@@ -109,7 +114,7 @@ const confirmPermanentDelete = async () => {
 };
 
 onMounted(() => {
-  setTimeout(() => document.addEventListener('mousedown', handleClickOutside), 100);
+  document.addEventListener('mousedown', handleClickOutside);
   inputRef.value?.focus();
 });
 
@@ -163,25 +168,25 @@ onUnmounted(() => {
       <div v-if="newDueDate" class="selected-date-row">截止 {{ newDueDate }}</div>
     </div>
 
-    <div class="task-list">
+    <div ref="listRef" class="task-list">
       <div v-if="activeTasks.length === 0 && openSection === null" class="empty-state"><p>暂无待办事项</p></div>
       <TaskItem v-for="task in activeTasks" :key="task.id" :task="task" @request-permanent-delete="requestPermanentDelete" />
 
-      <section v-if="openSection === 'completed'" class="secondary-section">
+      <section v-if="openSection === 'completed'" ref="sectionRef" class="secondary-section">
         <div class="section-toolbar">
           <div class="section-divider"><span>已完成</span></div>
           <button v-if="completedTasks.length" class="bulk-delete-btn" @mousedown.prevent="requestBulkDelete('completed')">全部永久删除</button>
         </div>
         <p v-if="!completedTasks.length" class="section-empty">暂无已完成任务</p>
-        <TaskItem v-for="task in completedTasks" :key="task.id" :task="task" @request-permanent-delete="requestPermanentDelete" />
+        <TaskItem v-for="task in sectionTasks" :key="task.id" :task="task" @request-permanent-delete="requestPermanentDelete" />
       </section>
-      <section v-if="openSection === 'deleted'" class="secondary-section">
+      <section v-if="openSection === 'deleted'" ref="sectionRef" class="secondary-section">
         <div class="section-toolbar">
           <div class="section-divider"><span>回收站</span></div>
           <button v-if="deletedTasks.length" class="bulk-delete-btn" @mousedown.prevent="requestBulkDelete('deleted')">清空回收站</button>
         </div>
         <p v-if="!deletedTasks.length" class="section-empty">回收站为空</p>
-        <TaskItem v-for="task in deletedTasks" :key="task.id" :task="task" @request-permanent-delete="requestPermanentDelete" />
+        <TaskItem v-for="task in sectionTasks" :key="task.id" :task="task" @request-permanent-delete="requestPermanentDelete" />
       </section>
     </div>
 
@@ -198,6 +203,14 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .task-panel { animation: panel-enter 90ms ease-out; }
+}
+@keyframes panel-enter {
+  from { opacity: .85; transform: scale(.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+
 .task-panel { width: 100%; height: 100%; display: flex; flex-direction: column; position: relative; transform: translateZ(0); backdrop-filter: blur(40px) saturate(200%); -webkit-backdrop-filter: blur(40px) saturate(200%); background: rgba(250, 250, 252, .9); border: 1px solid rgba(255, 255, 255, .6); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.2), 0 8px 20px rgba(0,0,0,.1), inset 0 1px 0 rgba(255,255,255,.8); overflow: hidden; }
 .drag-bar { height: 6px; flex-shrink: 0; -webkit-app-region: drag; cursor: move; }
 .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; -webkit-app-region: drag; }
