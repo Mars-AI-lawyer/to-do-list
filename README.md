@@ -1,64 +1,60 @@
-# TodoList
+<p align="center"><img src="resources/icon.png" width="96" height="96" alt="TodoList 应用图标"></p>
 
-一个轻量、优雅的 macOS 桌面待办事项应用。悬浮圆球常驻屏幕，点击即可展开任务面板。
+<h1 align="center">TodoList</h1>
 
-## 功能特性
+<p align="center">适用于 Apple 芯片 Mac 的桌面待办工具。点击悬浮图标，即可打开任务面板。</p>
 
-- **悬浮圆球**：桌面常驻，按住拖拽移动，点击展开任务面板
-- **任务管理**：创建、完成、删除、置顶待办事项
-- **拖拽排序**：拖动待办调整顺序，置顶任务和普通任务分别排序
-- **内联编辑**：点击任务标题即可编辑，Enter 保存，Escape 取消
-- **归档功能**：已完成任务自动归档，支持恢复、单项删除或批量永久删除
-- **回收站**：支持恢复、单项永久删除和一键清空
-- **单实例唤醒**：重复点击 App 或 Dock 图标，会重新显示现有小工具
-- **深色模式**：自动适配系统外观
-
-## 数据保护
-
-- 新任务的标题、日期和颜色会在收起后保留到本次应用退出。按回车提交后才会写入任务文件。编辑已有标题时，鼠标移出不会自动收起。
-- 已提交的修改会在短暂延迟后保存。正常退出前会立即写入待保存的修改。强制结束进程或断电仍可能丢失尚未写入的修改。
-- macOS 默认数据目录为 `~/Library/Application Support/TodoList/data/`。启动时备份有效的任务文件，保存后更新备份。`backups` 目录最多保留最近 10 份快照，可能包含已删除的任务。备份仅保存在本机。
-- 任务文件缺失或损坏时，应用会查找最近可用的备份，确认后才恢复。损坏原件保存在数据目录下，以 `.damaged` 结尾。没有有效备份且原文件损坏时，应用停止加载以免覆盖原件。
+<p align="center">
+  <a href="https://github.com/Mars-AI-lawyer/to-do-list/releases/latest">下载最新版</a> ·
+  <a href="https://github.com/Mars-AI-lawyer/to-do-list/releases/tag/v1.0.2">查看 1.0.2 发布说明</a>
+</p>
 
 ## 界面预览
 
-### 悬浮圆球
-![悬浮圆球](docs/images/screenshot-bubble.png)
+| 悬浮图标 | 待办面板 | 已完成 |
+| :---: | :---: | :---: |
+| <img src="docs/images/screenshot-bubble.png" width="44" alt="桌面悬浮图标"> | <img src="docs/images/screenshot-panel.png" width="320" alt="待办面板，含置顶任务、颜色和截止日期"> | <img src="docs/images/screenshot-archive.png" width="320" alt="展开已完成列表的待办面板"> |
 
-### 任务面板
-![任务面板](docs/images/screenshot-panel.png)
+截图来自 1.0.2，任务为演示数据。
 
-## 下载安装
+## 安装
 
-### macOS (arm64)
+1. 从 [GitHub Releases](https://github.com/Mars-AI-lawyer/to-do-list/releases/latest) 下载 Apple 芯片 Mac 的 DMG 或 ZIP。
+2. 打开 DMG 或解压 ZIP，将 `TodoList.app` 拖入「应用程序」。
+3. 打开 TodoList，点击桌面上的悬浮图标展开任务面板。
 
-在 [GitHub Releases](https://github.com/Mars-AI-lawyer/to-do-list/releases/latest) 下载 DMG 或 ZIP，将 TodoList.app 拖入「应用程序」即可。
+1.0.2 安装包采用临时签名，未经过 Apple 公证。
 
-## 技术栈
+## 使用
 
-- Electron + Vue 3 + TypeScript
-- electron-vite 构建工具
-- electron-builder 打包
+- **打开和移动面板**。点击悬浮图标展开，按住图标可拖动位置。点击面板右上角关闭按钮或按 Esc 可收起。再次打开应用会唤出当前窗口。
+- **添加和编辑待办**。输入标题后按 Enter 新建，可选填截止日期和颜色。点击已有标题即可编辑，按 Enter 保存或按 Esc 取消编辑。
+- **置顶和排序**。用图钉置顶任务。拖动任务行调整顺序，置顶任务和普通任务各自排序。重启后会保留顺序。
+- **完成和恢复**。勾选任务后，它会进入「已完成」。从右上角打开「已完成」即可恢复待办、移入回收站或永久删除全部已完成任务。
+- **管理回收站**。可恢复任务、永久删除单项或清空回收站。永久删除会先要求确认。
 
-## 开发
+## 本地数据与备份
+
+默认数据目录为 `~/Library/Application Support/todolist/data/`。任务保存在 `tasks.json`，备份位于 `backups/`，最多保留最近 10 份快照。备份可能包含已删除的任务。
+
+收起再展开面板时，新任务的标题、日期和颜色会在本次运行中保留。按 Enter 提交后，任务才会进入保存流程。已提交的修改会在短暂延迟后写入磁盘，正常退出时会保存待写入的内容。
+
+任务文件缺失或损坏时，应用会检查可用备份并询问是否恢复。恢复时会另存损坏的原件，以 `.damaged` 结尾。原件损坏且无可用备份时，应用会停止加载以保护原件。
+
+## 本地开发
+
+TodoList 使用 Electron、Vue 3、Pinia 和 TypeScript。
 
 ```bash
-# 安装依赖
 npm install
-
-# 开发模式
 npm run dev
-
-# 构建
 npm run build
-
-# 使用临时目录测试存储和窗口（先构建）
 npm test
-
-# 打包
 npm run electron:build
 ```
 
-## License
+运行测试前先构建。存储和窗口测试使用临时数据目录。
+
+## 许可
 
 MIT
