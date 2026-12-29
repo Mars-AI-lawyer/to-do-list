@@ -19,6 +19,10 @@ const pendingPermanentDelete = ref<{
 } | null>(null);
 let collapseTimer: ReturnType<typeof setTimeout> | null = null;
 
+// 拖拽排序状态
+const draggingId = ref<string | null>(null);
+const dropIndicator = ref<{ id: string; position: 'before' | 'after' } | null>(null);
+
 const activeTasks = computed(() => taskStore.tasks
   .filter(task => task.status === 'active')
   .sort((a, b) => a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : b.sortOrder - a.sortOrder));
@@ -64,9 +68,63 @@ const toggleSection = async (section: 'completed' | 'deleted') => {
   }
 };
 
+const handleDragStart = (task: Task) => {
+  draggingId.value = task.id;
+  clearCollapseTimer();
+};
+
+const handleDragOver = (task: Task, event: DragEvent) => {
+  const source = activeTasks.value.find(item => item.id === draggingId.value);
+  if (!source || source.id === task.id || source.pinned !== task.pinned) {
+    dropIndicator.value = null;
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+    return;
+  }
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  const position = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+  if (dropIndicator.value?.id !== task.id || dropIndicator.value.position !== position) {
+    dropIndicator.value = { id: task.id, position };
+  }
+};
+
+const handleDrop = (task: Task) => {
+  if (!draggingId.value || dropIndicator.value?.id !== task.id) {
+    resetDragState();
+    return;
+  }
+  const order = activeTasks.value.map(t => t.id);
+  const fromIndex = order.indexOf(draggingId.value);
+  if (fromIndex === -1) {
+    resetDragState();
+    return;
+  }
+  order.splice(fromIndex, 1);
+  let toIndex = order.indexOf(task.id);
+  if (toIndex === -1) {
+    resetDragState();
+    return;
+  }
+  if (dropIndicator.value.position === 'after') toIndex += 1;
+  order.splice(toIndex, 0, draggingId.value);
+  if (fromIndex !== toIndex) taskStore.reorderTasks(order);
+  resetDragState();
+};
+
+const resetDragState = () => {
+  draggingId.value = null;
+  dropIndicator.value = null;
+};
+
+const isDropTarget = (task: Task, position: 'before' | 'after') =>
+  !!draggingId.value
+  && draggingId.value !== task.id
+  && dropIndicator.value?.id === task.id
+  && dropIndicator.value.position === position;
+
 const startCollapseTimer = () => {
   // 二次确认框是面板内的模态交互，未处理前不应因鼠标移出而自动收起。
-  if (pendingPermanentDelete.value) return;
+  // 拖拽中同样不应触发收起。
+  if (pendingPermanentDelete.value || draggingId.value) return;
   clearCollapseTimer();
   collapseTimer = setTimeout(() => {
     if (!document.activeElement?.matches('.edit-input')) emit('collapse');
@@ -170,7 +228,17 @@ onUnmounted(() => {
 
     <div ref="listRef" class="task-list">
       <div v-if="activeTasks.length === 0 && openSection === null" class="empty-state"><p>暂无待办事项</p></div>
-      <TaskItem v-for="task in activeTasks" :key="task.id" :task="task" @request-permanent-delete="requestPermanentDelete" />
+      <TaskItem
+        v-for="task in activeTasks"
+        :key="task.id"
+        :task="task"
+        :class="{ 'is-dragging': draggingId === task.id, 'drop-before': isDropTarget(task, 'before'), 'drop-after': isDropTarget(task, 'after') }"
+        @request-permanent-delete="requestPermanentDelete"
+        @drag-start="handleDragStart"
+        @drag-over="handleDragOver"
+        @drop="handleDrop"
+        @drag-end="resetDragState"
+      />
 
       <section v-if="openSection === 'completed'" ref="sectionRef" class="secondary-section">
         <div class="section-toolbar">

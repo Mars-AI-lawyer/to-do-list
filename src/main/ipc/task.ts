@@ -133,4 +133,22 @@ export function registerTaskIpc(store: DataStore<Task[]>) {
     });
     return updated;
   });
+
+  // 拖拽排序：orderedIds 为拖拽后的完整顺序（置顶任务在前）
+  ipcMain.handle(IPC.TASK_REORDER, (_e, orderedIds: string[]) => {
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) return [];
+    const orderIndex = new Map(orderedIds.map((id, index) => [id, index]));
+    const base = Date.now();
+    const changes: Array<{ id: string; sortOrder: number }> = [];
+    store.update(tasks => {
+      tasks.forEach(task => {
+        const idx = orderIndex.get(task.id);
+        if (task.status !== 'active' || idx === undefined) return;
+        // sortOrder 越大越靠前；新建任务仍可用当前时间排在同组最前。
+        task.sortOrder = base - idx;
+        changes.push({ id: task.id, sortOrder: task.sortOrder });
+      });
+    });
+    return changes;
+  });
 }

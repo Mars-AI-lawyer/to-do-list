@@ -97,6 +97,18 @@ export const useTaskStore = defineStore('task', () => {
     return updated;
   }
 
+  // 拖拽排序：orderedIds 为 active 任务拖拽后的完整显示顺序
+  async function reorderTasks(orderedIds: string[]) {
+    // ids 可能来自 Vue 响应式对象；IPC 只能传输可结构化克隆的普通数组。
+    const plainIds = [...orderedIds];
+    const changes = await window.api.task.reorder(plainIds);
+    const orderMap = new Map(changes.map(({ id, sortOrder }) => [id, sortOrder]));
+    for (const task of tasks.value) {
+      const sortOrder = orderMap.get(task.id);
+      if (sortOrder !== undefined) task.sortOrder = sortOrder;
+    }
+  }
+
   return {
     tasks,
     newTitle,
@@ -112,5 +124,6 @@ export const useTaskStore = defineStore('task', () => {
     permanentlyDeleteTasks,
     toggleTask,
     pinTask,
+    reorderTasks,
   };
 });

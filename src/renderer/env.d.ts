@@ -20,6 +20,7 @@ declare global {
         permanentDelete: (ids: string[]) => Promise<boolean>;
         toggle: (id: string) => Promise<Task | null>;
         pin: (id: string) => Promise<Task | null>;
+        reorder: (orderedIds: string[]) => Promise<Pick<Task, 'id' | 'sortOrder'>[]>;
       };
       window: {
         expand: (mouseX?: number, mouseY?: number) => void;

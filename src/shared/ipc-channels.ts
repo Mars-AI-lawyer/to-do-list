@@ -9,6 +9,7 @@ export const IPC = {
   TASK_PERMANENT_DELETE: 'task:permanent-delete',
   TASK_TOGGLE: 'task:toggle',
   TASK_PIN: 'task:pin',
+  TASK_REORDER: 'task:reorder',
 
   // 窗口
   WINDOW_EXPAND: 'window:expand',

@@ -64,13 +64,44 @@ app.once('browser-window-created', (_, win) => {
       assert.deepEqual(await draft(), ['', '', '']);
       assert.equal(await run("document.querySelectorAll('.task-item').length"), 1);
       assert.equal(fs.readFileSync(file, 'utf8'), '[]');
+      const create = title => run(`(async () => {
+        const input = document.querySelector('.task-input');
+        input.value = ${JSON.stringify(title)};
+        input.dispatchEvent(new Event('input'));
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await new Promise(resolve => setTimeout(resolve, 80));
+      })()`);
+      const titles = () => run("Array.from(document.querySelectorAll('.task-title'), el => el.textContent.trim())");
+      const dragAfter = (from, to) => run(`{
+        const rows = document.querySelectorAll('.task-item');
+        const dataTransfer = new DataTransfer();
+        const rect = rows[${to}].getBoundingClientRect();
+        const options = { bubbles: true, cancelable: true, dataTransfer, clientY: rect.bottom - 1 };
+        rows[${from}].dispatchEvent(new DragEvent('dragstart', options));
+        rows[${to}].dispatchEvent(new DragEvent('dragover', options));
+        rows[${to}].dispatchEvent(new DragEvent('drop', options));
+        rows[${from}].dispatchEvent(new DragEvent('dragend', options));
+      }`);
+      await create('模拟任务二');
+      await dragAfter(0, 1);
+      await wait(80);
+      assert.deepEqual(await titles(), ['模拟草稿', '模拟任务二']);
+      await create('模拟任务三');
+      assert.deepEqual(await titles(), ['模拟任务三', '模拟草稿', '模拟任务二']);
+      await run("document.querySelector('.task-item [title=置顶]').click()");
+      await wait(80);
+      await dragAfter(0, 2);
+      await wait(80);
+      assert.deepEqual(await titles(), ['模拟任务三', '模拟草稿', '模拟任务二']);
       app.once('will-quit', () => {
         const tasks = JSON.parse(fs.readFileSync(file, 'utf8'));
-        assert.equal(tasks.length, 1);
-        assert.equal(tasks[0].title, '模拟草稿');
-        assert.equal(tasks[0].dueDate, '2030-01-01');
-        assert.equal(tasks[0].categoryColor, '#FF3B30');
-        console.log('通过：自动和手动收起、位置恢复、草稿保留、重复提交保护、退出保存');
+        assert.equal(tasks.length, 3);
+        const draftTask = tasks.find(task => task.title === '模拟草稿');
+        assert.equal(draftTask.dueDate, '2030-01-01');
+        assert.equal(draftTask.categoryColor, '#FF3B30');
+        assert.equal(tasks.find(task => task.title === '模拟任务三').pinned, true);
+        assert.ok(draftTask.sortOrder > tasks.find(task => task.title === '模拟任务二').sortOrder);
+        console.log('通过：面板收起、草稿保留、重复提交保护、拖拽排序、置顶边界和退出保存');
       });
       app.quit();
     } catch (error) {

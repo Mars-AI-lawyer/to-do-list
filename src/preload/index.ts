@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('api', {
     permanentDelete: (ids: string[]): Promise<boolean> => ipcRenderer.invoke(IPC.TASK_PERMANENT_DELETE, ids),
     toggle: (id: string): Promise<Task | null> => ipcRenderer.invoke(IPC.TASK_TOGGLE, id),
     pin: (id: string): Promise<Task | null> => ipcRenderer.invoke(IPC.TASK_PIN, id),
+    reorder: (orderedIds: string[]): Promise<Pick<Task, 'id' | 'sortOrder'>[]> => ipcRenderer.invoke(IPC.TASK_REORDER, orderedIds),
   },
 
   window: {

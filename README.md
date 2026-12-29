@@ -6,6 +6,7 @@
 
 - **悬浮圆球**：桌面常驻，按住拖拽移动，点击展开任务面板
 - **任务管理**：创建、完成、删除、置顶待办事项
+- **拖拽排序**：拖动待办调整顺序，置顶任务和普通任务分别排序
 - **内联编辑**：点击任务标题即可编辑，Enter 保存，Escape 取消
 - **归档功能**：已完成任务自动归档，支持恢复、单项删除或批量永久删除
 - **回收站**：支持恢复、单项永久删除和一键清空
@@ -31,7 +32,7 @@
 
 ### macOS (arm64)
 
-下载 `TodoList-1.0.1-arm64-mac.zip`，解压后将 TodoList.app 拖入 Applications 文件夹即可。
+在 [GitHub Releases](https://github.com/Mars-AI-lawyer/to-do-list/releases/latest) 下载 DMG 或 ZIP，将 TodoList.app 拖入「应用程序」即可。
 
 ## 技术栈
 

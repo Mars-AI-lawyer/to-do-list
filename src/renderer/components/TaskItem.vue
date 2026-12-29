@@ -4,7 +4,13 @@ import { TASK_CATEGORY_COLORS, type Task, type TaskCategoryColor } from '@shared
 import { useTaskStore } from '../stores/taskStore';
 
 const props = defineProps<{ task: Task }>();
-const emit = defineEmits<{ (event: 'request-permanent-delete', task: Task): void }>();
+const emit = defineEmits<{
+  (event: 'request-permanent-delete', task: Task): void;
+  (event: 'drag-start', task: Task, e: DragEvent): void;
+  (event: 'drag-over', task: Task, e: DragEvent): void;
+  (event: 'drop', task: Task, e: DragEvent): void;
+  (event: 'drag-end', task: Task): void;
+}>();
 const taskStore = useTaskStore();
 const isEditing = ref(false);
 const editTitle = ref('');
@@ -62,10 +68,43 @@ const updateColor = (color: TaskCategoryColor | null) => {
   taskStore.updateTask(props.task.id, { categoryColor: color });
   showColorPicker.value = false;
 };
+
+// 拖拽排序：编辑中禁止拖拽，避免与输入框文本选中冲突
+const handleDragStart = (e: DragEvent) => {
+  if (!isActive.value || isEditing.value) {
+    e.preventDefault();
+    return;
+  }
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', props.task.id);
+  }
+  emit('drag-start', props.task, e);
+};
+const handleDragOver = (e: DragEvent) => {
+  if (!isActive.value) return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  emit('drag-over', props.task, e);
+};
+const handleDrop = (e: DragEvent) => {
+  if (!isActive.value) return;
+  e.preventDefault();
+  emit('drop', props.task, e);
+};
+const handleDragEnd = () => emit('drag-end', props.task);
 </script>
 
 <template>
-  <div class="task-item" :class="{ completed: isCompleted, deleted: isDeleted, pinned: task.pinned }">
+  <div
+    class="task-item"
+    :class="{ completed: isCompleted, deleted: isDeleted, pinned: task.pinned }"
+    :draggable="isActive"
+    @dragstart="handleDragStart"
+    @dragover="handleDragOver"
+    @drop="handleDrop"
+    @dragend="handleDragEnd"
+  >
     <button v-if="!isDeleted" class="checkbox" @click="handleToggle" :title="isCompleted ? '恢复到待办' : '标记完成'">
       <svg v-if="isActive" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="8"/></svg>
       <svg v-else viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M10 2C5.58 2 2 5.58 2 10s3.58 8 8 8 8-3.58 8-8-3.58-8-8-8zm-1.5 11.5l-3-3 1.06-1.06L8.5 11.38l4.44-4.44L14 8l-5.5 5.5z"/></svg>
@@ -114,6 +153,7 @@ const updateColor = (color: TaskCategoryColor | null) => {
 
 <style scoped>
 .task-item { display: flex; align-items: center; gap: 7px; padding: 9px 13px; transition: background .15s; user-select: none; }.task-item:hover { background: rgba(0,0,0,.035); }.task-item.completed { opacity: .58; }.task-item.deleted { opacity: .65; }.task-item.pinned { background: rgba(0,122,255,.055); }
+.task-item[draggable='true'] { cursor: grab; }.task-item.is-dragging { opacity: .35; cursor: grabbing; }.task-item.drop-before { box-shadow: inset 0 2px 0 0 #007aff; }.task-item.drop-after { box-shadow: inset 0 -2px 0 0 #007aff; }
 .checkbox, .action-btn, .date-button, .clear-date-btn { display: flex; align-items: center; justify-content: center; border: 0; cursor: pointer; }.checkbox { width: 22px; height: 22px; flex-shrink: 0; padding: 0; color: #007aff; background: transparent; }.completed .checkbox { color: #34c759; }.deleted-marker { width: 22px; color: #8e8e93; font-size: 16px; text-align: center; }
 .color-picker-anchor { position: relative; display: flex; }.color-dot, .color-space { width: 11px; height: 11px; flex: 0 0 11px; border: 1.5px solid rgba(0,0,0,.15); border-radius: 50%; }.color-space { border-color: transparent; }.color-dot.picker { padding: 0; cursor: pointer; }.color-dot.empty { border-style: dashed; background: #fff; }.color-popover { position: absolute; z-index: 20; top: 18px; left: -3px; display: flex; gap: 5px; padding: 7px; border: 1px solid rgba(0,0,0,.1); border-radius: 9px; background: rgba(255,255,255,.98); box-shadow: 0 8px 24px rgba(0,0,0,.16); }.color-option { width: 16px; height: 16px; padding: 0; border: 2px solid transparent; border-radius: 50%; cursor: pointer; }.color-option.selected { border-color: #1d1d1f; transform: scale(1.12); }.clear-color-option { padding: 0 0 0 5px; border: 0; border-left: 1px solid rgba(0,0,0,.1); background: transparent; color: #6e6e73; font-size: 11px; cursor: pointer; }
 .task-title, .edit-wrapper { flex: 1; min-width: 0; }.task-title { color: #1d1d1f; font-size: 14px; line-height: 1.4; word-break: break-word; cursor: text; }.task-title.line-through { color: #8e8e93; text-decoration: line-through; }.edit-input { width: 100%; padding: 2px 4px; border: 1px solid #007aff; border-radius: 4px; outline: 0; box-sizing: border-box; color: #1d1d1f; font-size: 14px; background: #fff; }
